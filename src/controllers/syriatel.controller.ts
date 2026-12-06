@@ -170,3 +170,27 @@ export const getSyriatelBalance = async (req: Request, res: Response) => {
     clearTimeout(timeout);
   }
 };
+
+export const getSyriatelOutgoingHistory = async (req: Request, res: Response) => {
+  const { gsm } = req.query;
+  if (typeof gsm !== "string" || !/^(09\d{8}|\d{6,12})$/.test(gsm)) {
+    return res.status(400).json({ success: false, message: "رقم حساب سيريتل كاش غير صالح" });
+  }
+  const apiKey = process.env.APISYRIA_API_KEY;
+  if (!apiKey) return res.status(500).json({ success: false, message: "خدمة سيريتل غير مهيأة" });
+
+  const url = new URL("https://apisyria.com/api/v1");
+  url.searchParams.set("resource", "syriatel");
+  url.searchParams.set("action", "outgoing_history");
+  url.searchParams.set("gsm", gsm);
+  try {
+    const response = await fetch(url, { method: "GET", headers: { "X-Api-Key": apiKey, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+    const body: any = await response.json().catch(() => null);
+    if (!response.ok || body?.success !== true || !Array.isArray(body?.data?.items)) {
+      return res.status(response.ok ? 502 : response.status).json({ success: false, message: body?.error || body?.message || "تعذر جلب عمليات سيريتل الصادرة" });
+    }
+    return res.json({ success: true, data: body.data });
+  } catch {
+    return res.status(502).json({ success: false, message: "تعذر الاتصال بسجل سيريتل" });
+  }
+};

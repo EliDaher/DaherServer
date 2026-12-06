@@ -48,6 +48,32 @@ export const getMtnBalance = async (req: Request, res: Response) => {
   }
 };
 
+export const getMtnHistory = async (req: Request, res: Response) => {
+  const account = accounts().find((item) => item.id === req.query.accountId);
+  const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
+  if (!account || !Number.isSafeInteger(offset) || offset < 0) {
+    return res.status(400).json({ success: false, message: "حساب MTN أو إزاحة الصفحة غير صالحة" });
+  }
+  const apiKey = process.env.APISYRIA_API_KEY;
+  if (!apiKey) return res.status(500).json({ success: false, message: "خدمة MTN غير مهيأة" });
+  const url = new URL(PROVIDER_URL);
+  url.searchParams.set("resource", "mtn");
+  url.searchParams.set("action", "history");
+  url.searchParams.set("phone", account.phone);
+  url.searchParams.set("direction", "outgoing");
+  url.searchParams.set("offset", String(offset));
+  try {
+    const response = await fetch(url, { method: "GET", headers: { "X-Api-Key": apiKey, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+    const body: any = await response.json().catch(() => null);
+    if (!response.ok || body?.success !== true || !Array.isArray(body?.data?.transactions)) {
+      return res.status(response.ok ? 502 : response.status).json({ success: false, message: body?.error || body?.message || "تعذر جلب سجل MTN" });
+    }
+    return res.json({ success: true, data: body.data });
+  } catch {
+    return res.status(502).json({ success: false, message: "تعذر الاتصال بسجل MTN" });
+  }
+};
+
 export const rechargeMtn = async (req: Request, res: Response) => {
   const { accountId, recipient, kind, value, idempotency_key } = req.body as Partial<RechargeRequest>;
   const account = accounts().find((item) => item.id === accountId);
