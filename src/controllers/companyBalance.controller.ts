@@ -114,6 +114,7 @@ export const increaseBalance = async (req: Request, res: Response) => {
 
       await set(newInvoiceRef, {
         amount: Number(-paidAmount),
+        source: "companyBalance",
         details: {
           customerDetails: paymentNote || "هرم رصيد",
           customerName: port || "mahal",

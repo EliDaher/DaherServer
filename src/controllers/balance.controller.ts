@@ -1,6 +1,54 @@
 import { Request, Response } from "express";
+import { buildBillCashReport } from "../services/billCashReport.service";
 const { ref, get, child, push, set, update, runTransaction } = require("firebase/database");
 const { database } = require("../../firebaseConfig.js");
+
+export const getBillCashReport = async (req: Request, res: Response) => {
+  const from = String(req.query.from || "");
+  const to = String(req.query.to || "");
+  const employee = String(req.query.employee || "all");
+  const category = String(req.query.category || "all");
+  const validDate = /^\d{4}-\d{2}-\d{2}$/;
+  if (!validDate.test(from) || !validDate.test(to) || from > to ||
+      !["all", "internetTotal", "elecTotal", "waterTotal", "phoneTotal", "otherTotal"].includes(category)) {
+    return res.status(400).json({ message: "Invalid report filters" });
+  }
+  try {
+    const [dailySnap, openingSnap] = await Promise.all([
+      get(ref(database, "dailyTotal")), get(ref(database, "dailyBalance")),
+    ]);
+    return res.json(buildBillCashReport(
+      dailySnap.exists() ? dailySnap.val() : {},
+      openingSnap.exists() ? openingSnap.val() : {}, from, to, employee, category,
+    ));
+  } catch (error) {
+    console.error("Error building bill cash report:", error);
+    return res.status(500).json({ message: "Failed to build report" });
+  }
+};
+
+export const addBillCashMovement = async (req: Request, res: Response) => {
+  const amount = Number(req.body?.amount);
+  const type = req.body?.type;
+  if (!Number.isFinite(amount) || amount <= 0 || !["receipt", "payment"].includes(type)) {
+    return res.status(400).json({ message: "Invalid cash movement" });
+  }
+  try {
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Damascus", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const movementRef = push(ref(database, `dailyTotal/${date}/mahal`));
+    await set(movementRef, {
+      employee: "mahal", amount: type === "payment" ? -amount : amount,
+      cashMovementType: type, source: "manualCash",
+      description: String(req.body?.description || "").trim(),
+      customerName: String(req.body?.customerName || "").trim(),
+      timestamp: date, createdAt: new Date().toISOString(),
+    });
+    return res.status(201).json({ success: true, id: movementRef.key, date });
+  } catch (error) {
+    console.error("Error saving cash movement:", error);
+    return res.status(500).json({ message: "Failed to save cash movement" });
+  }
+};
 
 interface UserSummary {
   id: string;
