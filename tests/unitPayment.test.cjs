@@ -17,7 +17,7 @@ stub("firebase/database", {
   runTransaction: async (path, fn) => {
     const value = fn(db.get(path) ?? null);
     if (value !== undefined) db.set(path, value);
-    return { committed: value !== undefined };
+    return { committed: value !== undefined, snapshot: { val: () => value } };
   },
   update: async (path, values) => {
     if (!path && fail) {
@@ -26,6 +26,10 @@ stub("firebase/database", {
     }
     for (const [k, v] of Object.entries(values)) {
       const key = path ? path + "/" + k : k;
+      if (v === null) {
+        db.delete(key);
+        continue;
+      }
       db.set(key, v.increment ? (db.get(key) || 0) + v.increment : v);
     }
   },
@@ -168,4 +172,76 @@ test("rejection and uncertain responses do not post", async () => {
       entries("billCategoryTotals/").length,
     0,
   );
+});
+
+const { settleDebt } = require("../src/services/unitPayment");
+function seed() {
+  const id = randomUUID();
+  db.set("unitDebt/" + id, {
+    id,
+    amount: 100,
+    employee: "seller",
+    debtor: "Ali",
+    recipient: "0911111111",
+    provider: "mtn",
+    method: "debt",
+    createdAt: "2026-01-01T10:00:00Z",
+  });
+  return id;
+}
+async function collect(id, employee = "collector") {
+  const res = {
+    locals: { employee },
+    code: 200,
+    status(code) {
+      this.code = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+    },
+  };
+  await settleDebt({ body: { id, amount: 1, employee: "wrong" } }, res);
+  return res.code;
+}
+test("full amount goes to collector on Damascus date and debt is deleted", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: new Date("2026-12-20T21:15:00Z"),
+  });
+  const id = seed();
+  assert.equal(await collect(id), 200);
+  const entry = db.get("dailyTotal/2026-12-21/collector/" + id);
+  assert.equal(entry.amount, 100);
+  assert.equal(entry.originalEmployee, "seller");
+  assert.equal(entry.employee, "collector");
+  assert.equal(
+    db.get("billCategoryTotals/2026-12-21/collector/unitsTotal"),
+    100,
+  );
+  assert.equal(db.has("unitDebt/" + id), false);
+  assert.equal(await collect(id), 409);
+  assert.equal(calls, 0);
+});
+test("concurrent collectors cannot post twice", async () => {
+  const id = seed();
+  assert.deepEqual(
+    (await Promise.all([collect(id, "one"), collect(id, "two")])).sort(),
+    [200, 409],
+  );
+  assert.equal(entries("dailyTotal/").length, 1);
+  assert.equal(
+    entries("billCategoryTotals/").filter(([k]) =>
+      k.endsWith("/operationCount"),
+    ).length,
+    1,
+  );
+});
+test("failed settlement leaves debt available for retry", async () => {
+  const id = seed();
+  fail = true;
+  assert.equal(await collect(id), 503);
+  assert.equal(db.get("unitDebt/" + id).settling, undefined);
+  assert.equal(entries("dailyTotal/").length, 0);
+  assert.equal(await collect(id), 200);
 });

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { randomBytes } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 import jwt from "jsonwebtoken";
 import { ref, get, runTransaction, update, increment } from "firebase/database";
 const { database } = require("../../firebaseConfig.js");
@@ -101,33 +101,55 @@ export function ledgerUpdates(sale: Sale, createdAt: string) {
   };
   const record = { ...sale, createdAt, timestamp: date };
   if (sale.method === "debt") changes["unitDebt/" + id] = record;
-  else {
-    changes["dailyTotal/" + date + "/" + employee + "/" + id] = {
-      ...record,
-      description: "وحدات " + sale.recipient,
-      details: [
-        {
-          category: "unitsTotal",
-          customerName: "وحدات",
-          customerNumber: sale.recipient,
-          invoiceNumber: id,
-          invoiceValue: amount,
-          customerDetails: "وحدات " + sale.provider,
-        },
-      ],
-      categoryTotals: { unitsTotal: amount },
-    };
-    const base = "billCategoryTotals/" + date + "/" + employee + "/";
-    for (const [key, value] of Object.entries({
-      employee,
-      date,
-      updatedAt: createdAt,
-      unitsTotal: increment(amount),
-      total: increment(amount),
-      operationCount: increment(1),
-    }))
-      changes[base + key] = value;
-  }
+  else Object.assign(changes, cashUpdates(sale, createdAt, date));
+  return changes;
+}
+function cashUpdates(
+  sale: Sale,
+  createdAt: string,
+  date: string,
+  source?: { employee: string; createdAt: string },
+) {
+  const { employee, id, amount } = sale;
+  const changes: Record<string, unknown> = {};
+  const record = { ...sale, createdAt, timestamp: date };
+  const label = source ? "سداد دين وحدات" : "وحدات";
+  changes["dailyTotal/" + date + "/" + employee + "/" + id] = {
+    ...record,
+    ...(source
+      ? {
+          originalEmployee: source.employee,
+          originalCreatedAt: source.createdAt,
+          debtId: id,
+        }
+      : {}),
+    description: label + " " + sale.recipient,
+    details: [
+      {
+        category: "unitsTotal",
+        customerName: source ? sale.debtor : "وحدات",
+        customerNumber: sale.recipient,
+        invoiceNumber: id,
+        invoiceValue: amount,
+        customerDetails:
+          label +
+          " " +
+          sale.provider +
+          (source ? " · موظف الشحن: " + source.employee : ""),
+      },
+    ],
+    categoryTotals: { unitsTotal: amount },
+  };
+  const base = "billCategoryTotals/" + date + "/" + employee + "/";
+  for (const [key, value] of Object.entries({
+    employee,
+    date,
+    updatedAt: createdAt,
+    unitsTotal: increment(amount),
+    total: increment(amount),
+    operationCount: increment(1),
+  }))
+    changes[base + key] = value;
   return changes;
 }
 export async function reserveSale(
@@ -150,12 +172,10 @@ export async function reserveSale(
       { applyLocally: false },
     );
     if (!result.committed) {
-      res
-        .status(409)
-        .json({
-          unknown: true,
-          message: "سبق إرسال الطلب. تحقق من سجل الشركة والصندوق",
-        });
+      res.status(409).json({
+        unknown: true,
+        message: "سبق إرسال الطلب. تحقق من سجل الشركة والصندوق",
+      });
       return;
     }
     return sale;
@@ -182,12 +202,78 @@ export async function postSale(sale: Sale, res: Response, body: unknown) {
       else if (status.val() !== "posted") throw error;
     }
   } catch {
-    return res
-      .status(503)
-      .json({
-        unknown: true,
-        message: "نجح الشحن. تحقق من تسجيل المبلغ مع الإدارة ولا تعد الشحن.",
-      });
+    return res.status(503).json({
+      unknown: true,
+      message: "نجح الشحن. تحقق من تسجيل المبلغ مع الإدارة ولا تعد الشحن.",
+    });
   }
   return res.status(200).json(body);
+}
+
+const damascusDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Damascus",
+});
+export async function settleDebt(req: Request, res: Response) {
+  const id = req.body?.id;
+  if (
+    typeof id !== "string" ||
+    !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
+  )
+    return res.status(400).json({ message: "معرّف الدين غير صالح" });
+  const path = "unitDebt/" + id;
+  const debtRef = ref(database, path);
+  const owner = randomUUID();
+  try {
+    // Returning null on a cold cache lets Firebase retry with the server value.
+    const claim = await runTransaction(
+      debtRef,
+      (current) => {
+        if (current === null) return null;
+        if (
+          current.settling ||
+          current.id !== id ||
+          current.method !== "debt" ||
+          !Number.isFinite(current.amount) ||
+          current.amount <= 0
+        )
+          return;
+        return { ...current, settling: owner };
+      },
+      { applyLocally: false },
+    );
+    const debt = claim.snapshot.val();
+    if (!claim.committed || debt?.settling !== owner)
+      return res
+        .status(409)
+        .json({ message: "الدين غير متاح أو قيد السداد. حدّث القائمة." });
+    const { settling, createdAt, timestamp, ...sale } = debt;
+    const now = new Date();
+    const changes = cashUpdates(
+      { ...sale, method: "cash", employee: res.locals.employee },
+      now.toISOString(),
+      damascusDay.format(now),
+      { employee: debt.employee, createdAt },
+    );
+    // Delete the debt and post both the movement and category totals atomically.
+    await update(ref(database), { ...changes, [path]: null });
+    return res.json({ success: true, amount: debt.amount });
+  } catch {
+    try {
+      await runTransaction(
+        debtRef,
+        (current) => {
+          if (current === null) return null;
+          if (current.settling !== owner) return;
+          const { settling, ...debt } = current;
+          return debt;
+        },
+        { applyLocally: false },
+      );
+    } catch {
+      console.error("Could not release settlement", id);
+    }
+    return res
+      .status(503)
+      .json({ message: "تعذّر تأكيد السداد. تحقّق من الصندوق وحدّث القائمة." });
+  }
 }

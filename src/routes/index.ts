@@ -14,7 +14,7 @@ import profitLogsRoutes from "./profitLogs.routes";
 import storeRoutes from "./store.routes";
 import reportedTransactionsRoutes from "./reportedTransactions.routes";
 import mikrotikRoutes from "./mikrotik.routes";
-import {unitAuth,listDebts} from "../services/unitPayment";
+import {unitAuth,listDebts,settleDebt} from "../services/unitPayment";
 import syriatelRoutes from "./syriatel.routes";
 import mtnRoutes from "./mtn.routes";
 
@@ -51,6 +51,7 @@ router.use("/reported-transactions", reportedTransactionsRoutes);
 router.use("/mikrotik", mikrotikRoutes);
 
 router.get("/unitDebt",unitAuth,listDebts);
+router.post("/unitDebt/pay",unitAuth,settleDebt);
 router.use("/syriatel", syriatelRoutes);
 router.use("/mtn", mtnRoutes);
 
