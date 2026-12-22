@@ -1,5 +1,5 @@
-type Category = "internetTotal" | "elecTotal" | "waterTotal" | "phoneTotal" | "otherTotal";
-const categories: Category[] = ["internetTotal", "elecTotal", "waterTotal", "phoneTotal", "otherTotal"];
+type Category = "internetTotal" | "elecTotal" | "waterTotal" | "phoneTotal" | "unitsTotal" | "otherTotal";
+const categories: Category[] = ["internetTotal", "elecTotal", "waterTotal", "phoneTotal", "unitsTotal", "otherTotal"];
 const number = (value: unknown) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
 const emptyCategories = () => Object.fromEntries(categories.map(key => [key, 0])) as Record<Category, number>;
 

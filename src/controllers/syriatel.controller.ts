@@ -1,3 +1,4 @@
+import {reserveSale,postSale} from "../services/unitPayment";
 import { Request, Response } from "express";
 
 const PROVIDER_URL =
@@ -44,6 +45,8 @@ export const rechargeSyriatel = async (req: Request, res: Response) => {
     return res.status(500).json({ success: false, message: "خدمة الشحن غير مهيأة" });
   }
 
+  const sale=await reserveSale(req,res,"syriatel");
+  if(!sale)return;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
 
@@ -67,14 +70,15 @@ export const rechargeSyriatel = async (req: Request, res: Response) => {
     const providerData: unknown = await providerResponse.json().catch(() => null);
     const data = providerData as { success?: unknown; data?: unknown } | null;
 
-    if (!providerResponse.ok || data?.success !== true) {
+    if (data?.success !== false && (!providerResponse.ok || data?.success !== true)) throw new Error("Unknown result");
+    if (data?.success !== true) {
       return res.status(502).json({
         success: false,
         message: "رفض مزود الخدمة عملية الشحن",
       });
     }
 
-    return res.status(200).json({ success: true, data: data.data ?? {} });
+    return postSale(sale,res,{ success: true, data: data.data ?? {} });
   } catch {
     return res.status(504).json({
       success: false,

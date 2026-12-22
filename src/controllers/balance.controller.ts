@@ -11,7 +11,7 @@ export const getBillCashReport = async (req: Request, res: Response) => {
   const category = String(req.query.category || "all");
   const validDate = /^\d{4}-\d{2}-\d{2}$/;
   if (!validDate.test(from) || !validDate.test(to) || from > to ||
-      !["all", "internetTotal", "elecTotal", "waterTotal", "phoneTotal", "otherTotal"].includes(category)) {
+      !["all", "internetTotal", "elecTotal", "waterTotal", "phoneTotal", "unitsTotal", "otherTotal"].includes(category)) {
     return res.status(400).json({ message: "Invalid report filters" });
   }
   try {
@@ -62,7 +62,7 @@ type BillCategoryKey =
   | "elecTotal"
   | "waterTotal"
   | "phoneTotal"
-  | "otherTotal";
+  | "unitsTotal" | "otherTotal";
 
 type BillCategoryTotals = Record<BillCategoryKey, number>;
 
@@ -82,6 +82,7 @@ const BILL_CATEGORY_LABELS: Record<BillCategoryKey, string> = {
   elecTotal: "كهرباء",
   waterTotal: "مياه",
   phoneTotal: "أرضي",
+  unitsTotal: "وحدات",
   otherTotal: "أخرى",
 };
 
@@ -104,6 +105,7 @@ function normalizeCategoryTotals(value: any): BillCategoryTotals {
     elecTotal: toNumber(value?.elecTotal),
     waterTotal: toNumber(value?.waterTotal),
     phoneTotal: toNumber(value?.phoneTotal),
+    unitsTotal: toNumber(value?.unitsTotal),
     otherTotal: toNumber(value?.otherTotal),
   };
 }
@@ -118,6 +120,7 @@ function emptyCategoryTotals(): BillCategoryTotals {
     elecTotal: 0,
     waterTotal: 0,
     phoneTotal: 0,
+    unitsTotal: 0,
     otherTotal: 0,
   };
 }
@@ -487,6 +490,7 @@ export const getBillCategoryTotals = async (req: Request, res: Response) => {
       elecTotal: categoryFilter === "all" || categoryFilter === "elecTotal" ? row.elecTotal : 0,
       waterTotal: categoryFilter === "all" || categoryFilter === "waterTotal" ? row.waterTotal : 0,
       phoneTotal: categoryFilter === "all" || categoryFilter === "phoneTotal" ? row.phoneTotal : 0,
+      unitsTotal: categoryFilter === "all" || categoryFilter === "unitsTotal" ? row.unitsTotal : 0,
       otherTotal: categoryFilter === "all" || categoryFilter === "otherTotal" ? row.otherTotal : 0,
       total:
         categoryFilter === "all"

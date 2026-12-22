@@ -1,3 +1,4 @@
+import { unitToken } from "../services/unitPayment";
 import { Request, Response } from "express";
 const {
   ref,
@@ -38,7 +39,7 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ error: "Invalid password" });
     }
 
-    res.json({ message: "Login successful", user });
+    res.json({ message: "Login successful", unitToken: unitToken(user.username,user.role), user });
   } catch (error) {
     console.error("Error Firebase Login: ", error);
     res.status(500).json({ error: "Failed to fetch data" });

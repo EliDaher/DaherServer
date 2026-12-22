@@ -1,3 +1,4 @@
+import {reserveSale,postSale} from "../services/unitPayment";
 import { Request, Response } from "express";
 
 type Account = { id: string; name: string; phone: string; pin: string };
@@ -6,8 +7,7 @@ type RechargeRequest = { accountId: string; recipient: string; kind: "prepaid" |
 const PROVIDER_URL = "https://apisyria.com/api/v1";
 const PHONE = /^09\d{8}$/;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const inFlight = new Set<string>();
-const knownRequests = new Map<string, string>();
+
 
 function accounts(): Account[] {
   try {
@@ -87,13 +87,8 @@ export const rechargeMtn = async (req: Request, res: Response) => {
   const apiKey = process.env.APISYRIA_API_KEY;
   if (!apiKey) return res.status(500).json({ success: false, message: "خدمة MTN غير مهيأة" });
 
-  const fingerprint = JSON.stringify({ accountId, recipient, kind, value });
-  const previous = knownRequests.get(idempotency_key);
-  if (previous && previous !== fingerprint) return res.status(409).json({ success: false, message: "مفتاح العملية مستخدم لبيانات مختلفة" });
-  if (inFlight.has(idempotency_key)) return res.status(409).json({ success: false, message: "العملية قيد التنفيذ، يرجى الانتظار" });
-  knownRequests.set(idempotency_key, fingerprint);
-  inFlight.add(idempotency_key);
-
+  const sale=await reserveSale(req,res,"mtn");
+  if(!sale)return;
   const url = new URL(PROVIDER_URL);
   url.searchParams.set("resource", "mtn");
   url.searchParams.set("action", "recharge");
@@ -104,12 +99,10 @@ export const rechargeMtn = async (req: Request, res: Response) => {
     if (!body || typeof body !== "object") return res.status(502).json({ success: false, unknown: true, message: "تعذر قراءة نتيجة العملية" });
     const stage = body.data?.stage;
     if (stage === "unknown") return res.status(200).json({ ...body, unknown: true });
-    if (stage === "done" && body.success === true) return res.status(200).json(body);
+    if (stage === "done" && body.success === true) return postSale(sale,res,body);
     if (stage === "rejected" || body.success === false) return res.status(response.ok ? 422 : response.status).json(body);
     return res.status(502).json({ success: false, unknown: true, message: "نتيجة العملية غير معروفة" });
   } catch {
-    return res.status(504).json({ success: false, unknown: true, message: "نتيجة العملية غير معروفة؛ أعد الطلب نفسه للتحقق" });
-  } finally {
-    inFlight.delete(idempotency_key);
+    return res.status(504).json({ success: false, unknown: true, message: "تعذّر تأكيد التحويل. تحقّق من سجل الشركة قبل إعادة المحاولة." });
   }
 };
