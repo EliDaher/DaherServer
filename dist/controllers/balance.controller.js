@@ -10,6 +10,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getEmployeesDashboard = exports.addMofadale = exports.updateWaterTransactionReviewed = exports.updateElectricityTransactionReviewed = exports.getWaterTransactions = exports.getElectricityTransactions = exports.getBillCategoryTotals = exports.addBillInvoice = exports.getDailyBalance = exports.getEmployeeBalanceTable = exports.getTotalBalance = exports.getTotalDayBalance = void 0;
+const billBalanceSummary_1 = require("../services/billBalanceSummary");
 const { ref, get, child, push, set, update, runTransaction } = require("firebase/database");
 const { database } = require("../../firebaseConfig.js");
 const BILL_CATEGORY_LABELS = {
@@ -188,6 +189,24 @@ const getEmployeeBalanceTable = (req, res) => __awaiter(void 0, void 0, void 0, 
     }
 });
 exports.getEmployeeBalanceTable = getEmployeeBalanceTable;
+const getBalanceSummary = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const date = req.query.date;
+    if (date !== undefined && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+        return res.status(400).json({ message: "Invalid date" });
+    }
+    try {
+        const snapshot = yield get(ref(database, date ? `dailyTotal/${date}` : "dailyBalance"));
+        const rows = (_a = snapshot.val()) !== null && _a !== void 0 ? _a : {};
+        res.set("Cache-Control", "no-store");
+        return res.json(date ? (0, billBalanceSummary_1.summarizeDay)(rows) : { total: (0, billBalanceSummary_1.sumHistory)(rows) });
+    }
+    catch (error) {
+        console.error("Balance summary failed", error);
+        return res.status(500).json({ message: "Unable to load balance summary" });
+    }
+});
+exports.getBalanceSummary = getBalanceSummary;
 const getDailyBalance = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const dbRef = ref(database);
     try {
@@ -198,6 +217,8 @@ const getDailyBalance = (req, res) => __awaiter(void 0, void 0, void 0, function
             return res.status(200).json(balanceList);
         }
         else {
+            if (req.query.emptyList === "true")
+                return res.json([]);
             console.log("لا توجد بيانات متاحة في dailyBalance.");
             return res.status(404).json({ message: "لا توجد بيانات متاحة." });
         }

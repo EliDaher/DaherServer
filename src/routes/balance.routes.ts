@@ -1,8 +1,10 @@
 import { Router } from "express";
+import { getBalanceSummary } from "../controllers/balance.controller";
 import { getBillCashReport, addBillCashMovement } from "../controllers/balance.controller";
 import { getTotalDayBalance, getTotalBalance, getEmployeeBalanceTable, getDailyBalance, addMofadale, getEmployeesDashboard, addBillInvoice, getBillCategoryTotals, getElectricityTransactions, updateElectricityTransactionReviewed, getWaterTransactions, updateWaterTransactionReviewed } from "../controllers/balance.controller";
 
 const router = Router();
+router.get("/summary", getBalanceSummary);
 router.get("/billCashReport", getBillCashReport);
 router.post("/billCashMovement", addBillCashMovement);
 

@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { summarizeDay, sumHistory } from "../services/billBalanceSummary";
 import { buildBillCashReport } from "../services/billCashReport.service";
 const { ref, get, child, push, set, update, runTransaction } = require("firebase/database");
 const { database } = require("../../firebaseConfig.js");
@@ -298,6 +299,22 @@ export const getEmployeeBalanceTable = async (req: Request, res: Response) => {
   }
 };
 
+export const getBalanceSummary = async (req: Request, res: Response) => {
+  const date = req.query.date;
+  if (date !== undefined && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+    return res.status(400).json({ message: "Invalid date" });
+  }
+  try {
+    const snapshot = await get(ref(database, date ? `dailyTotal/${date}` : "dailyBalance"));
+    const rows = snapshot.val() ?? {};
+    res.set("Cache-Control", "no-store");
+    return res.json(date ? summarizeDay(rows) : { total: sumHistory(rows) });
+  } catch (error) {
+    console.error("Balance summary failed", error);
+    return res.status(500).json({ message: "Unable to load balance summary" });
+  }
+};
+
 export const getDailyBalance = async (req: Request, res: Response) => {
   const dbRef = ref(database);
 
@@ -308,6 +325,7 @@ export const getDailyBalance = async (req: Request, res: Response) => {
       const balanceList = Object.values(data); // تحويل البيانات إلى قائمة
       return res.status(200).json(balanceList);
     } else {
+      if (req.query.emptyList === "true") return res.json([]);
       console.log("لا توجد بيانات متاحة في dailyBalance.");
       return res.status(404).json({ message: "لا توجد بيانات متاحة." });
     }
