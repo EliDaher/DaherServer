@@ -25,18 +25,20 @@ const { database } = require("../../firebaseConfig.js");
 const router = Router();
 type Source = { id: string; name: string; gsm: string; pin_code: string };
 function sources(): Source[] {
-  try {
-    return JSON.parse(process.env.SYRIATEL_CASH_ACCOUNTS || "[]").filter(
-      (a: Source) =>
-        ["1", "2"].includes(a.id) &&
-        typeof a.name === "string" &&
-        /^09\d{8}$/.test(a.gsm) &&
-        typeof a.pin_code === "string" &&
-        a.pin_code.trim(),
-    );
-  } catch {
-    return [];
-  }
+  return [
+    {
+      id: "1",
+      name: "حساب سيريتل كاش الأول",
+      gsm: "0997362954",
+      pin_code: process.env.SYRIATEL_PIN_1!,
+    },
+    {
+      id: "2",
+      name: "حساب سيريتل كاش الثاني",
+      gsm: "0993181151",
+      pin_code: process.env.SYRIATEL_PIN_2!,
+    },
+  ];
 }
 router.post("/login", (req, res) => {
   if (
