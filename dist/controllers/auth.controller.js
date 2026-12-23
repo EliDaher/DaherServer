@@ -10,6 +10,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = exports.login = void 0;
+const unitPayment_1 = require("../services/unitPayment");
 const { ref, get, query, orderByChild, equalTo, } = require("firebase/database");
 const { database } = require("../../firebaseConfig.js");
 const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -29,7 +30,12 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         if (!user) {
             return res.status(401).json({ error: "Invalid password" });
         }
-        res.json({ message: "Login successful", user });
+        if (res.locals.mobile) {
+            if (!["admin", "employee"].includes(user.role))
+                return res.sendStatus(403);
+            return res.json({ token: (0, unitPayment_1.unitToken)(user.username, user.role), username: user.username, role: user.role });
+        }
+        res.json({ message: "Login successful", unitToken: (0, unitPayment_1.unitToken)(user.username, user.role), user });
     }
     catch (error) {
         console.error("Error Firebase Login: ", error);

@@ -8,7 +8,10 @@ const http_1 = __importDefault(require("http"));
 const socket_io_1 = require("socket.io");
 const socketHandler_1 = require("./sockets/socketHandler");
 const app_1 = __importDefault(require("./app"));
+const mobileAlerts_1 = require("./services/mobileAlerts");
 dotenv_1.default.config();
+if (process.env.MOBILE_ALERTS_ENABLED === "true")
+    (0, mobileAlerts_1.watchBalances)();
 const PORT = process.env.PORT || 5000;
 const server = http_1.default.createServer(app_1.default);
 const io = new socket_io_1.Server(server, {

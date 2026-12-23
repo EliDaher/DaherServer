@@ -1,11 +1,11 @@
-import {reserveSale,postSale} from "../services/unitPayment";
+import {reserveSale,postSale,markRejected} from "../services/unitPayment";
 import { Request, Response } from "express";
 
 const PROVIDER_URL =
   "https://apisyria.com/api/v1?resource=syriatel&action=mobile_recharge";
 const PROVIDER_TIMEOUT_MS = 25_000;
 
-const CATEGORIES = new Set([
+export const CATEGORIES = new Set([
   "1.92", "2.88", "3.84", "4.80", "5.76", "9.61", "20.19", "23.07",
   "24.03", "25.96", "30.76", "40.38", "45.19", "48.07", "52.88", "62.5",
   "68.26", "72.11", "77.88", "81.73", "86.53", "96.15", "100.96", "105.76",
@@ -68,10 +68,12 @@ export const rechargeSyriatel = async (req: Request, res: Response) => {
     });
 
     const providerData: unknown = await providerResponse.json().catch(() => null);
-    const data = providerData as { success?: unknown; data?: unknown } | null;
+    const data = providerData as { success?: unknown; data?: unknown; unknown?: boolean } | null;
 
     if (data?.success !== false && (!providerResponse.ok || data?.success !== true)) throw new Error("Unknown result");
     if (data?.success !== true) {
+      if (data.unknown) throw new Error("Unconfirmed recharge");
+      await markRejected(sale.id);
       return res.status(502).json({
         success: false,
         message: "رفض مزود الخدمة عملية الشحن",

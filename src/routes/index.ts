@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authRoutes from "./auth.routes";
+import mobile from "./mobile.routes";
 import wifiRoutes from "./wifi.routes";
 import reportRoutes from "./reports.routes";
 import balanceRoutes from "./balance.routes"
@@ -19,6 +20,7 @@ import syriatelRoutes from "./syriatel.routes";
 import mtnRoutes from "./mtn.routes";
 
 const router = Router();
+router.use("/mobile", mobile);
 
 router.use("/auth", authRoutes);
 

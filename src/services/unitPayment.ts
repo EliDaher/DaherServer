@@ -6,6 +6,9 @@ const { database } = require("../../firebaseConfig.js");
 
 // Without a configured secret, sessions expire when this process restarts.
 const fallback = randomBytes(32);
+export async function markRejected(id:string) {
+  await update(ref(database, "unitRequests/" + id), { state:"rejected" });
+}
 const sessionSecret = () => process.env.JWT_SECRET || fallback;
 export function unitToken(username: string, role: string) {
   return jwt.sign({ username, role }, sessionSecret(), {
@@ -29,6 +32,7 @@ export function unitAuth(req: Request, res: Response, next: NextFunction) {
     )
       return res.status(403).json({ message: "لا تملك صلاحية الوصول" });
     res.locals.employee = claims.username;
+    res.locals.sessionExpiry = claims.exp;
   } catch {
     return res
       .status(401)

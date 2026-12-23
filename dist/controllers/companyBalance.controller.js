@@ -104,6 +104,7 @@ const increaseBalance = (req, res) => __awaiter(void 0, void 0, void 0, function
             const newInvoiceRef = push(InvoiceRef);
             yield set(newInvoiceRef, {
                 amount: Number(-paidAmount),
+                source: "companyBalance",
                 details: {
                     customerDetails: paymentNote || "هرم رصيد",
                     customerName: port || "mahal",

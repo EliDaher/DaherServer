@@ -1,4 +1,4 @@
-import {reserveSale,postSale} from "../services/unitPayment";
+import {reserveSale,postSale,markRejected} from "../services/unitPayment";
 import { Request, Response } from "express";
 
 type Account = { id: string; name: string; phone: string; pin: string };
@@ -9,7 +9,7 @@ const PHONE = /^09\d{8}$/;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 
-function accounts(): Account[] {
+export function accounts(): Account[] {
   try {
     const parsed: unknown = JSON.parse(process.env.MTN_CASH_ACCOUNTS || "[]");
     if (!Array.isArray(parsed)) return [];
@@ -100,7 +100,10 @@ export const rechargeMtn = async (req: Request, res: Response) => {
     const stage = body.data?.stage;
     if (stage === "unknown") return res.status(200).json({ ...body, unknown: true });
     if (stage === "done" && body.success === true) return postSale(sale,res,body);
-    if (stage === "rejected" || body.success === false) return res.status(response.ok ? 422 : response.status).json(body);
+    if (stage === "rejected" || body.success === false) {
+      if (stage === "rejected" && !body.unknown) await markRejected(sale.id);
+      return res.status(response.ok ? 422 : response.status).json(body);
+    }
     return res.status(502).json({ success: false, unknown: true, message: "نتيجة العملية غير معروفة" });
   } catch {
     return res.status(504).json({ success: false, unknown: true, message: "تعذّر تأكيد التحويل. تحقّق من سجل الشركة قبل إعادة المحاولة." });

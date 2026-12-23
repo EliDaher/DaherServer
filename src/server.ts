@@ -3,8 +3,10 @@ import http from "http";
 import { Server } from "socket.io";
 import { socketHandler } from "./sockets/socketHandler";
 import app from "./app";
+import {watchBalances} from "./services/mobileAlerts";
 
 dotenv.config();
+if(process.env.MOBILE_ALERTS_ENABLED==="true") watchBalances();
 
 const PORT = process.env.PORT || 5000;
 

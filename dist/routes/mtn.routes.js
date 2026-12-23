@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const unitPayment_1 = require("../services/unitPayment");
+const express_1 = require("express");
+const mtn_controller_1 = require("../controllers/mtn.controller");
+const router = (0, express_1.Router)();
+router.get("/accounts", mtn_controller_1.listMtnAccounts);
+router.get("/balance", mtn_controller_1.getMtnBalance);
+router.get("/history", mtn_controller_1.getMtnHistory);
+router.post("/recharge", unitPayment_1.unitAuth, mtn_controller_1.rechargeMtn);
+exports.default = router;

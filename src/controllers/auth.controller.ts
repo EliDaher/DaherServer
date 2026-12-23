@@ -39,6 +39,10 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ error: "Invalid password" });
     }
 
+    if (res.locals.mobile) {
+      if (!["admin", "employee"].includes(user.role)) return res.sendStatus(403);
+      return res.json({ token: unitToken(user.username,user.role), username:user.username, role:user.role });
+    }
     res.json({ message: "Login successful", unitToken: unitToken(user.username,user.role), user });
   } catch (error) {
     console.error("Error Firebase Login: ", error);

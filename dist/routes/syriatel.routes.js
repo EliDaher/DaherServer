@@ -1,0 +1,10 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const unitPayment_1 = require("../services/unitPayment");
+const express_1 = require("express");
+const syriatel_controller_1 = require("../controllers/syriatel.controller");
+const router = (0, express_1.Router)();
+router.post("/recharge", unitPayment_1.unitAuth, syriatel_controller_1.rechargeSyriatel);
+router.get("/balance", syriatel_controller_1.getSyriatelBalance);
+router.get("/outgoing-history", syriatel_controller_1.getSyriatelOutgoingHistory);
+exports.default = router;

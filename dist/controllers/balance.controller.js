@@ -9,15 +9,64 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getEmployeesDashboard = exports.addMofadale = exports.updateWaterTransactionReviewed = exports.updateElectricityTransactionReviewed = exports.getWaterTransactions = exports.getElectricityTransactions = exports.getBillCategoryTotals = exports.addBillInvoice = exports.getDailyBalance = exports.getEmployeeBalanceTable = exports.getTotalBalance = exports.getTotalDayBalance = void 0;
+exports.getEmployeesDashboard = exports.addMofadale = exports.updateWaterTransactionReviewed = exports.updateElectricityTransactionReviewed = exports.getWaterTransactions = exports.getElectricityTransactions = exports.getBillCategoryTotals = exports.addBillInvoice = exports.getDailyBalance = exports.getBalanceSummary = exports.getEmployeeBalanceTable = exports.getTotalBalance = exports.getTotalDayBalance = exports.addBillCashMovement = exports.getBillCashReport = void 0;
 const billBalanceSummary_1 = require("../services/billBalanceSummary");
+const billCashReport_service_1 = require("../services/billCashReport.service");
 const { ref, get, child, push, set, update, runTransaction } = require("firebase/database");
 const { database } = require("../../firebaseConfig.js");
+const getBillCashReport = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const from = String(req.query.from || "");
+    const to = String(req.query.to || "");
+    const employee = String(req.query.employee || "all");
+    const category = String(req.query.category || "all");
+    const validDate = /^\d{4}-\d{2}-\d{2}$/;
+    if (!validDate.test(from) || !validDate.test(to) || from > to ||
+        !["all", "internetTotal", "elecTotal", "waterTotal", "phoneTotal", "unitsTotal", "otherTotal"].includes(category)) {
+        return res.status(400).json({ message: "Invalid report filters" });
+    }
+    try {
+        const [dailySnap, openingSnap] = yield Promise.all([
+            get(ref(database, "dailyTotal")), get(ref(database, "dailyBalance")),
+        ]);
+        return res.json((0, billCashReport_service_1.buildBillCashReport)(dailySnap.exists() ? dailySnap.val() : {}, openingSnap.exists() ? openingSnap.val() : {}, from, to, employee, category));
+    }
+    catch (error) {
+        console.error("Error building bill cash report:", error);
+        return res.status(500).json({ message: "Failed to build report" });
+    }
+});
+exports.getBillCashReport = getBillCashReport;
+const addBillCashMovement = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c, _d;
+    const amount = Number((_a = req.body) === null || _a === void 0 ? void 0 : _a.amount);
+    const type = (_b = req.body) === null || _b === void 0 ? void 0 : _b.type;
+    if (!Number.isFinite(amount) || amount <= 0 || !["receipt", "payment"].includes(type)) {
+        return res.status(400).json({ message: "Invalid cash movement" });
+    }
+    try {
+        const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Damascus", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        const movementRef = push(ref(database, `dailyTotal/${date}/mahal`));
+        yield set(movementRef, {
+            employee: "mahal", amount: type === "payment" ? -amount : amount,
+            cashMovementType: type, source: "manualCash",
+            description: String(((_c = req.body) === null || _c === void 0 ? void 0 : _c.description) || "").trim(),
+            customerName: String(((_d = req.body) === null || _d === void 0 ? void 0 : _d.customerName) || "").trim(),
+            timestamp: date, createdAt: new Date().toISOString(),
+        });
+        return res.status(201).json({ success: true, id: movementRef.key, date });
+    }
+    catch (error) {
+        console.error("Error saving cash movement:", error);
+        return res.status(500).json({ message: "Failed to save cash movement" });
+    }
+});
+exports.addBillCashMovement = addBillCashMovement;
 const BILL_CATEGORY_LABELS = {
     internetTotal: "إنترنت",
     elecTotal: "كهرباء",
     waterTotal: "مياه",
     phoneTotal: "أرضي",
+    unitsTotal: "وحدات",
     otherTotal: "أخرى",
 };
 const BILL_CATEGORY_KEYS = Object.keys(BILL_CATEGORY_LABELS);
@@ -36,6 +85,7 @@ function normalizeCategoryTotals(value) {
         elecTotal: toNumber(value === null || value === void 0 ? void 0 : value.elecTotal),
         waterTotal: toNumber(value === null || value === void 0 ? void 0 : value.waterTotal),
         phoneTotal: toNumber(value === null || value === void 0 ? void 0 : value.phoneTotal),
+        unitsTotal: toNumber(value === null || value === void 0 ? void 0 : value.unitsTotal),
         otherTotal: toNumber(value === null || value === void 0 ? void 0 : value.otherTotal),
     };
 }
@@ -48,6 +98,7 @@ function emptyCategoryTotals() {
         elecTotal: 0,
         waterTotal: 0,
         phoneTotal: 0,
+        unitsTotal: 0,
         otherTotal: 0,
     };
 }
@@ -336,6 +387,7 @@ const getBillCategoryTotals = (req, res) => __awaiter(void 0, void 0, void 0, fu
             elecTotal: categoryFilter === "all" || categoryFilter === "elecTotal" ? row.elecTotal : 0,
             waterTotal: categoryFilter === "all" || categoryFilter === "waterTotal" ? row.waterTotal : 0,
             phoneTotal: categoryFilter === "all" || categoryFilter === "phoneTotal" ? row.phoneTotal : 0,
+            unitsTotal: categoryFilter === "all" || categoryFilter === "unitsTotal" ? row.unitsTotal : 0,
             otherTotal: categoryFilter === "all" || categoryFilter === "otherTotal" ? row.otherTotal : 0,
             total: categoryFilter === "all"
                 ? row.total
