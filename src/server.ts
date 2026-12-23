@@ -6,6 +6,7 @@ import app from "./app";
 import {watchBalances} from "./services/mobileAlerts";
 
 dotenv.config();
+dotenv.config({path: require("path").resolve(__dirname, "../.env.mobile")});
 if(process.env.MOBILE_ALERTS_ENABLED==="true") watchBalances();
 
 const PORT = process.env.PORT || 5000;
