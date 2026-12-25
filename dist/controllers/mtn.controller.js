@@ -11,6 +11,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.rechargeMtn = exports.getMtnHistory = exports.getMtnBalance = exports.listMtnAccounts = void 0;
 exports.accounts = accounts;
+const unitQueue_1 = require("../services/unitQueue");
 const unitPayment_1 = require("../services/unitPayment");
 const PROVIDER_URL = "https://apisyria.com/api/v1";
 const PHONE = /^09\d{8}$/;
@@ -108,7 +109,7 @@ const rechargeMtn = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
     url.searchParams.set("action", "recharge");
     const payload = Object.assign(Object.assign({ phone: account.phone, pin: account.pin, recipient, kind }, (kind === "prepaid" ? { units: value } : { amount: value })), { idempotency_key });
     try {
-        const response = yield fetch(url, { method: "POST", headers: { "X-Api-Key": apiKey, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(25000) });
+        const response = yield (0, unitQueue_1.queuedTransfer)(() => fetch(url, { method: "POST", headers: { "X-Api-Key": apiKey, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(25000) }));
         const body = yield response.json().catch(() => null);
         if (!body || typeof body !== "object")
             return res.status(502).json({ success: false, unknown: true, message: "تعذر قراءة نتيجة العملية" });

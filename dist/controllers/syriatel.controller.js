@@ -10,6 +10,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getSyriatelOutgoingHistory = exports.getSyriatelBalance = exports.rechargeSyriatel = exports.CATEGORIES = void 0;
+const unitQueue_1 = require("../services/unitQueue");
 const unitPayment_1 = require("../services/unitPayment");
 const PROVIDER_URL = "https://apisyria.com/api/v1?resource=syriatel&action=mobile_recharge";
 const PROVIDER_TIMEOUT_MS = 25000;
@@ -47,10 +48,8 @@ const rechargeSyriatel = (req, res) => __awaiter(void 0, void 0, void 0, functio
     const sale = yield (0, unitPayment_1.reserveSale)(req, res, "syriatel");
     if (!sale)
         return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
     try {
-        const providerResponse = yield fetch(PROVIDER_URL, {
+        const providerResponse = yield (0, unitQueue_1.queuedTransfer)(() => fetch(PROVIDER_URL, {
             method: "POST",
             headers: {
                 "X-Api-Key": apiKey,
@@ -63,8 +62,8 @@ const rechargeSyriatel = (req, res) => __awaiter(void 0, void 0, void 0, functio
                 category,
                 pin_code: pinCode,
             }).toString(),
-            signal: controller.signal,
-        });
+            signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+        }));
         const providerData = yield providerResponse.json().catch(() => null);
         const data = providerData;
         if ((data === null || data === void 0 ? void 0 : data.success) !== false && (!providerResponse.ok || (data === null || data === void 0 ? void 0 : data.success) !== true))
@@ -86,9 +85,6 @@ const rechargeSyriatel = (req, res) => __awaiter(void 0, void 0, void 0, functio
             unknown: true,
             message: "نتيجة العملية غير معروفة. تحقق من سجل المزود قبل إعادة الشحن.",
         });
-    }
-    finally {
-        clearTimeout(timeout);
     }
 });
 exports.rechargeSyriatel = rechargeSyriatel;

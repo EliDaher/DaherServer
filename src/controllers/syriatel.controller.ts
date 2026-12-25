@@ -1,3 +1,4 @@
+import { queuedTransfer } from "../services/unitQueue";
 import {reserveSale,postSale,markRejected} from "../services/unitPayment";
 import { Request, Response } from "express";
 
@@ -47,11 +48,8 @@ export const rechargeSyriatel = async (req: Request, res: Response) => {
 
   const sale=await reserveSale(req,res,"syriatel");
   if(!sale)return;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-
   try {
-    const providerResponse = await fetch(PROVIDER_URL, {
+    const providerResponse = await queuedTransfer(() => fetch(PROVIDER_URL, {
       method: "POST",
       headers: {
         "X-Api-Key": apiKey,
@@ -64,8 +62,8 @@ export const rechargeSyriatel = async (req: Request, res: Response) => {
         category,
         pin_code: pinCode,
       }).toString(),
-      signal: controller.signal,
-    });
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    }));
 
     const providerData: unknown = await providerResponse.json().catch(() => null);
     const data = providerData as { success?: unknown; data?: unknown; unknown?: boolean } | null;
@@ -87,8 +85,6 @@ export const rechargeSyriatel = async (req: Request, res: Response) => {
       unknown: true,
       message: "نتيجة العملية غير معروفة. تحقق من سجل المزود قبل إعادة الشحن.",
     });
-  } finally {
-    clearTimeout(timeout);
   }
 };
 

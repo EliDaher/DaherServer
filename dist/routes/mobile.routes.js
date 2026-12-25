@@ -9,6 +9,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const syriatelSources_1 = require("../services/syriatelSources");
 const express_1 = require("express");
 const database_1 = require("firebase/database");
 const auth_controller_1 = require("../controllers/auth.controller");
@@ -19,18 +20,6 @@ const syriatel_controller_1 = require("../controllers/syriatel.controller");
 const mobileAlerts_1 = require("../services/mobileAlerts");
 const { database } = require("../../firebaseConfig.js");
 const router = (0, express_1.Router)();
-function sources() {
-    try {
-        return JSON.parse(process.env.SYRIATEL_CASH_ACCOUNTS || "[]").filter((a) => ["1", "2"].includes(a.id) &&
-            typeof a.name === "string" &&
-            /^09\d{8}$/.test(a.gsm) &&
-            typeof a.pin_code === "string" &&
-            a.pin_code.trim());
-    }
-    catch (_a) {
-        return [];
-    }
-}
 router.post("/login", (req, res) => {
     var _a;
     if (typeof ((_a = req.body) === null || _a === void 0 ? void 0 : _a.username) !== "string" ||
@@ -65,7 +54,7 @@ router.get("/sources", (_, res) => res.json({
             phone,
             provider: "mtn",
         })),
-        ...sources().map(({ id, name, gsm }) => ({
+        ...(0, syriatelSources_1.sources)().map(({ id, name, gsm }) => ({
             id,
             name,
             phone: gsm,
@@ -75,7 +64,7 @@ router.get("/sources", (_, res) => res.json({
 }));
 router.get("/mtn/balance", mtn_controller_1.getMtnBalance);
 router.get("/syriatel/balance", (req, res) => {
-    const source = sources().find((a) => a.id === req.query.accountId);
+    const source = (0, syriatelSources_1.sources)().find((a) => a.id === req.query.accountId);
     if (!source)
         return res.sendStatus(400);
     Object.defineProperty(req, "query", { value: { gsm: source.gsm } });
@@ -83,7 +72,7 @@ router.get("/syriatel/balance", (req, res) => {
 });
 router.post("/mtn/recharge", mtn_controller_1.rechargeMtn);
 router.post("/syriatel/recharge", (req, res) => {
-    const source = sources().find((a) => { var _a; return a.id === ((_a = req.body) === null || _a === void 0 ? void 0 : _a.accountId); });
+    const source = (0, syriatelSources_1.sources)().find((a) => { var _a; return a.id === ((_a = req.body) === null || _a === void 0 ? void 0 : _a.accountId); });
     if (!source)
         return res.sendStatus(400);
     req.body = Object.assign(Object.assign({}, req.body), { gsm: source.gsm, pin_code: source.pin_code });

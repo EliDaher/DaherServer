@@ -1,3 +1,4 @@
+import { queuedTransfer } from "../services/unitQueue";
 import {reserveSale,postSale,markRejected} from "../services/unitPayment";
 import { Request, Response } from "express";
 
@@ -94,7 +95,7 @@ export const rechargeMtn = async (req: Request, res: Response) => {
   url.searchParams.set("action", "recharge");
   const payload = { phone: account.phone, pin: account.pin, recipient, kind, ...(kind === "prepaid" ? { units: value } : { amount: value }), idempotency_key };
   try {
-    const response = await fetch(url, { method: "POST", headers: { "X-Api-Key": apiKey, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(25000) });
+    const response = await queuedTransfer(() => fetch(url, { method: "POST", headers: { "X-Api-Key": apiKey, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(25000) }));
     const body: any = await response.json().catch(() => null);
     if (!body || typeof body !== "object") return res.status(502).json({ success: false, unknown: true, message: "تعذر قراءة نتيجة العملية" });
     const stage = body.data?.stage;

@@ -10,6 +10,7 @@ const socketHandler_1 = require("./sockets/socketHandler");
 const app_1 = __importDefault(require("./app"));
 const mobileAlerts_1 = require("./services/mobileAlerts");
 dotenv_1.default.config();
+dotenv_1.default.config({ path: require("path").resolve(__dirname, "../.env.mobile") });
 if (process.env.MOBILE_ALERTS_ENABLED === "true")
     (0, mobileAlerts_1.watchBalances)();
 const PORT = process.env.PORT || 5000;

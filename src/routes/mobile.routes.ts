@@ -1,3 +1,4 @@
+import { sources } from "../services/syriatelSources";
 import { Router } from "express";
 import {
   get,
@@ -23,23 +24,6 @@ import {
 import { device } from "../services/mobileAlerts";
 const { database } = require("../../firebaseConfig.js");
 const router = Router();
-type Source = { id: string; name: string; gsm: string; pin_code: string };
-function sources(): Source[] {
-  return [
-    {
-      id: "1",
-      name: "حساب سيريتل كاش الأول",
-      gsm: "0997362954",
-      pin_code: process.env.SYRIATEL_PIN_1!,
-    },
-    {
-      id: "2",
-      name: "حساب سيريتل كاش الثاني",
-      gsm: "0993181151",
-      pin_code: process.env.SYRIATEL_PIN_2!,
-    },
-  ];
-}
 router.post("/login", (req, res) => {
   if (
     typeof req.body?.username !== "string" ||
