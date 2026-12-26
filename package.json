@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node dist/server.js",
     "build": "tsc",
-    "dev": "nodemon src/server.ts"
+    "dev": "nodemon src/server.ts",
+    "resume-invoice": "node dist/resumeInvoice.js"
   },
   "dependencies": {
     "axios": "^1.19.0",

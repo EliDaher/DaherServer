@@ -18,6 +18,7 @@ function stub(name, exports) {
   const filename = require.resolve(name);
   require.cache[filename] = { filename, loaded: true, exports };
 }
+stub("../src/services/mobileInvoices.config", {invoiceConfig:{email:"",password:""}});
 stub("../firebaseConfig.js", { database: {} });
 stub("firebase/database", {
   onValue: (_, fn) => {listener=fn},
@@ -81,10 +82,15 @@ test("monitor sends one push per crossing, including after a restart", async () 
   assert.deepEqual(sent.map(s=>s.to),["test","test"]);
 });
 test("staff authentication, source privacy and fenced delayed request", async () => {
+  assert.equal((await call("/pending")).status, 401);
   assert.equal((await call("/sources")).status, 401);
   const login = await (await call("/login", user)).json();
   assert.deepEqual(Object.keys(login).sort(), ["role", "token", "username"]);
   token = login.token;
+  assert.equal((await call("/pending")).status, 503);
+  user.role = "admin";
+  assert.equal((await call("/pending")).status, 503);
+  user.role = "employee";
   const config = await (await call("/sources")).json();
   assert.equal(config.accounts[0].pin_code, undefined);
   assert.ok(config.categories.includes("4.80"));
@@ -106,6 +112,7 @@ test("staff authentication, source privacy and fenced delayed request", async ()
   });
   assert.equal((await status()).status, 404);
   user.role = "dealer";
+  assert.equal((await call("/pending")).status, 403);
   assert.equal((await call("/session")).status, 403);
   assert.equal((await call("/login", user)).status, 403);
 });

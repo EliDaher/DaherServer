@@ -1,4 +1,5 @@
 import { sources } from "../services/syriatelSources";
+import mobileInvoices from "./mobileInvoices";
 import { Router } from "express";
 import {
   get,
@@ -48,11 +49,13 @@ router.use(unitAuth, async (req, res, next) => {
     if (!user || !["admin", "employee"].includes(user.role))
       return res.sendStatus(403);
     res.locals.role = user.role;
+    res.locals.mobileUid = Object.keys(users.val())[0];
     next();
   } catch {
     res.sendStatus(503);
   }
 });
+router.use("/pending", mobileInvoices);
 router.get("/session", (_, res) =>
   res.json({ username: res.locals.employee, role: res.locals.role }),
 );

@@ -8,8 +8,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const syriatelSources_1 = require("../services/syriatelSources");
+const mobileInvoices_1 = __importDefault(require("./mobileInvoices"));
 const express_1 = require("express");
 const database_1 = require("firebase/database");
 const auth_controller_1 = require("../controllers/auth.controller");
@@ -37,12 +41,14 @@ router.use(unitPayment_1.unitAuth, (req, res, next) => __awaiter(void 0, void 0,
         if (!user || !["admin", "employee"].includes(user.role))
             return res.sendStatus(403);
         res.locals.role = user.role;
+        res.locals.mobileUid = Object.keys(users.val())[0];
         next();
     }
     catch (_a) {
         res.sendStatus(503);
     }
 }));
+router.use("/pending", mobileInvoices_1.default);
 router.get("/session", (_, res) => res.json({ username: res.locals.employee, role: res.locals.role }));
 router.get("/companies", companyBalance_controller_1.getAllCompaniesBalances);
 router.get("/sources", (_, res) => res.json({
